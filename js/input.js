@@ -168,16 +168,21 @@ export class Input {
         // rotation de l'axe des deux doigts + inclinaison latérale
         const twist = Math.atan2(f.x - b.x, b.y - f.y);
         const lean = ((f.x + b.x) / 2 - cx) / (r.width / 2);
-        steer = twist / 0.55 + lean * 0.9;
+        steer = twist / 0.9 + lean * 0.6;
       } else if (this.pendingLift && performance.now() - this.pendingLift.time < POP_WINDOW) {
         steer = 0; // pendant un ollie, le flick du doigt ne doit pas faire tourner
       } else if (f || b) {
         const p = f || b;
-        steer = ((p.x - cx) / (r.width / 2)) * 0.9;
+        steer = ((p.x - cx) / (r.width / 2)) * 0.6;
       }
-      if (Math.abs(steer) < 0.08) steer = 0;
+      // zone morte puis courbe progressive : petits mouvements = petits virages
+      const a = Math.max(0, Math.min(1, (Math.abs(steer) - 0.12) / 0.88));
+      steer = Math.sign(steer) * a * a;
     }
-    this.steer = Math.max(-1, Math.min(1, steer));
+    steer = Math.max(-1, Math.min(1, steer));
+    // lissage pour éviter les à-coups
+    this.steer += (steer - this.steer) * 0.25;
+    if (Math.abs(this.steer) < 0.01) this.steer = 0;
     const ev = this.events;
     this.events = [];
     return ev;

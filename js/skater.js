@@ -9,7 +9,7 @@ const PUSH = 2.4;         // gain de vitesse par poussée
 const PUSH_MAX = 9;       // vitesse max atteignable en poussant
 const PUMP = 1.1;         // gain par pompage dans une courbe
 const MAX_SPEED = 17;
-const SPIN_RATE = 6.5;    // rad/s en l'air
+const SPIN_RATE = 4.5;    // rad/s en l'air
 const STEP = 1 / 240;     // pas de physique
 const BOARD_SCALE = 1.8;
 const BOARD_Y = 0.07 * BOARD_SCALE;
@@ -287,7 +287,7 @@ export class Skater {
     // direction : inclinaison des pieds (carving)
     const as = Math.abs(this.s);
     const dirSign = this.s < -0.3 ? -1 : 1;
-    let yawRate = -input.steer * (0.9 + 0.35 * Math.min(as, 8)) * dirSign;
+    let yawRate = -input.steer * (0.6 + 0.2 * Math.min(as, 8)) * dirSign;
     // la pente latérale fait tourner la planche vers le bas
     if (as > 0.6) {
       const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);

@@ -20,7 +20,7 @@ python3 -m http.server 8000
 | Action | Geste |
 | --- | --- |
 | Départ | en haut du half-pipe : une poussée suffit pour plonger dedans (⟲ pour y revenir) |
-| Caméra | bouton 🔍 : vue proche / moyenne / d'ensemble du park |
+| Caméra | fixe (seule la planche tourne) ; bouton 🔍 : vue proche / moyenne / d'ensemble du park |
 | Rouler | 2 doigts sur la planche en bas de l'écran (haut = pied avant, bas = pied arrière) |
 | Tourner | faire pivoter l'axe des deux doigts, ou les décaler à gauche / droite |
 | Pousser | lever le doigt arrière et glisser un doigt vers le bas **hors** de la planche |

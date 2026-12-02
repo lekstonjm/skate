@@ -34,16 +34,12 @@ const skater = new Skater(scene, world, score);
 // hauteurs de caméra : proche / moyenne / vue d'ensemble du park
 const ZOOMS = [16, 26, 44];
 let zoom = 1;
-let camYaw = skater.yaw;
+// orientation de la caméra fixe : le monde ne tourne pas, seule la planche tourne.
+// Le half-pipe de départ est aligné avec la hauteur de l'écran.
+const camYaw = world.spawn.yaw;
 const camPos = new THREE.Vector3();
 let camY = 0;
 function updateCamera(dt, snap = false) {
-  // la caméra suit l'orientation de la planche : l'avant est toujours en haut de l'écran
-  const rate = skater.state === 'air' ? 1.2 : 5;
-  let d = skater.yaw - camYaw;
-  d = Math.atan2(Math.sin(d), Math.cos(d));
-  camYaw += snap ? d : d * Math.min(1, rate * dt);
-
   const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
   camY += (skater.p.y - camY) * Math.min(1, (snap ? 1 : 3 * dt));
   const portrait = window.innerHeight > window.innerWidth;
