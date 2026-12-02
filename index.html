@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1b1f24">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Finger Skate</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div class="top">
+      <div><div id="score">0</div><div id="best"></div></div>
+      <div id="speed">0 km/h</div>
+      <div class="btns">
+        <button class="ui-btn" id="resetBtn" title="Recommencer">⟲</button>
+        <button class="ui-btn" id="helpBtn" title="Aide">?</button>
+      </div>
+    </div>
+    <div id="combo"></div>
+    <div id="popup"></div>
+    <div id="balance"><div class="dot"></div></div>
+  </div>
+
+  <div id="pushHint">glisse ↓<br>pour pousser</div>
+
+  <div id="pad">
+    <div class="board">
+      <div class="half front"><span>AVANT</span></div>
+      <div class="half back"><span>ARRIÈRE</span></div>
+      <div class="truck t1"></div><div class="truck t2"></div>
+    </div>
+    <div class="foot front"></div>
+    <div class="foot back"></div>
+  </div>
+
+  <div id="help" class="overlay">
+    <div class="card">
+      <h1>Finger Skate</h1>
+      <ul>
+        <li><b>Rouler</b> : pose 2 doigts sur la planche = tes 2 pieds (avant / arrière).</li>
+        <li><b>Tourner</b> : fais pivoter tes doigts ou décale-les à gauche / droite.</li>
+        <li><b>Pousser</b> : lève le pied arrière et glisse un doigt vers le bas <i>hors</i> de la planche.</li>
+        <li><b>Pomper</b> : dans une courbe, glisse vers le bas quand tu redescends.</li>
+        <li><b>Ollie</b> : lève le doigt arrière puis tout de suite l'avant. Repose les deux avant d'atterrir !</li>
+        <li><b>Nollie</b> : lève d'abord l'avant, puis l'arrière.</li>
+        <li><b>Flips</b> : en levant le doigt avant, donne un coup sur le côté (← kickflip, → heelflip).</li>
+        <li><b>Shove-it</b> : coup sur le côté avec le doigt arrière. Fort = 360.</li>
+        <li><b>Grind</b> : retombe sur un rail, un ledge ou le coping avec les doigts posés. Garde l'équilibre en inclinant.</li>
+        <li><b>Rotation</b> : en l'air, fais pivoter tes doigts pour faire des 180 / 360.</li>
+        <li><b>Freiner</b> : retire les deux doigts.</li>
+      </ul>
+      <p class="kbd">Clavier : ← → tourner · ↑ pousser · Espace ollie · Q kickflip · E heelflip · W shove-it · R 360 flip</p>
+      <button id="play" class="ui-btn big">JOUER</button>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
