@@ -24,24 +24,17 @@
       <div><div id="score">0</div><div id="best"></div></div>
       <div id="speed">0 km/h</div>
       <div class="btns">
-        <button class="ui-btn" id="zoomBtn" title="Zoom caméra">🔍</button>
-        <button class="ui-btn" id="resetBtn" title="Recommencer en haut de la rampe">⟲</button>
         <button class="ui-btn" id="helpBtn" title="Aide">?</button>
       </div>
     </div>
     <div id="combo"></div>
     <div id="popup"></div>
-    <div id="balance"><div class="dot"></div></div>
   </div>
 
-  <div id="pushHint">glisse ↓<br>pour pousser</div>
+  <div class="pushHint left">glisse ↓<br>pour pousser</div>
+  <div class="pushHint right">glisse ↓<br>pour pousser</div>
 
   <div id="pad">
-    <div class="board">
-      <div class="half front"><span>AVANT</span></div>
-      <div class="half back"><span>ARRIÈRE</span></div>
-      <div class="truck t1"></div><div class="truck t2"></div>
-    </div>
     <div class="foot front"></div>
     <div class="foot back"></div>
   </div>
@@ -50,20 +43,16 @@
     <div class="card">
       <h1>Finger Skate</h1>
       <ul>
-        <li><b>Départ</b> : tu es en haut du half-pipe. Pousse une fois pour plonger dedans.</li>
-        <li><b>Rouler</b> : pose 2 doigts sur la planche = tes 2 pieds (avant / arrière).</li>
-        <li><b>Tourner</b> : fais pivoter tes doigts ou décale-les à gauche / droite.</li>
-        <li><b>Pousser</b> : lève le pied arrière et glisse un doigt vers le bas <i>hors</i> de la planche.</li>
-        <li><b>Pomper</b> : dans une courbe, glisse vers le bas quand tu redescends.</li>
+        <li><b>La planche</b> : pose 2 doigts dessus = tes 2 pieds (nose blanc en haut = pied avant).</li>
+        <li><b>Pousser</b> : lève le pied arrière et glisse un doigt vers le bas sur le côté de la planche.</li>
         <li><b>Ollie</b> : lève le doigt arrière puis tout de suite l'avant. Repose les deux avant d'atterrir !</li>
         <li><b>Nollie</b> : lève d'abord l'avant, puis l'arrière.</li>
         <li><b>Flips</b> : en levant le doigt avant, donne un coup sur le côté (← kickflip, → heelflip).</li>
         <li><b>Shove-it</b> : coup sur le côté avec le doigt arrière. Fort = 360.</li>
-        <li><b>Grind</b> : retombe sur un rail, un ledge ou le coping avec les doigts posés. Garde l'équilibre en inclinant.</li>
-        <li><b>Rotation</b> : en l'air, fais pivoter tes doigts pour faire des 180 / 360.</li>
-        <li><b>Freiner</b> : retire les deux doigts.</li>
+        <li><b>Combos</b> : mélange les deux (varial, 360 flip, hardflip…), ou refais un flip en l'air.</li>
+        <li><b>180 / 360</b> : en l'air, repose les doigts et fais-les pivoter.</li>
       </ul>
-      <p class="kbd">Clavier : ← → tourner · ↑ pousser · Espace ollie · Q kickflip · E heelflip · W shove-it · R 360 flip · Z zoom</p>
+      <p class="kbd">Clavier : ← → rotation en l'air · ↑ pousser · Espace ollie · Q kickflip · E heelflip · W shove-it · R 360 flip</p>
       <button id="play" class="ui-btn big">JOUER</button>
     </div>
   </div>

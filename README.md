@@ -1,7 +1,8 @@
 # Finger Skate
 
-Mini jeu de skate **PWA** en **three.js**, vu du dessus. Le joueur pilote la planche
-avec deux doigts posés sur une planche virtuelle (pied avant / pied arrière).
+Mini jeu de tricks de skate **PWA** en **three.js**, vu du dessus. Une grande planche
+reste au centre de l'écran, le sol défile dessous ; on pose deux doigts directement
+sur la planche (pied avant / pied arrière) et on enchaîne les tricks.
 
 ## Jouer en local
 
@@ -19,26 +20,20 @@ python3 -m http.server 8000
 
 | Action | Geste |
 | --- | --- |
-| Départ | en haut du half-pipe : une poussée suffit pour plonger dedans (⟲ pour y revenir) |
-| Caméra | fixe (seule la planche tourne) ; bouton 🔍 : vue proche / moyenne / d'ensemble du park |
-| Rouler | 2 doigts sur la planche en bas de l'écran (haut = pied avant, bas = pied arrière) |
-| Tourner | faire pivoter l'axe des deux doigts, ou les décaler à gauche / droite |
-| Pousser | lever le doigt arrière et glisser un doigt vers le bas **hors** de la planche |
-| Pomper | dans une courbe, glisser vers le bas pendant la descente |
+| Pieds | 2 doigts sur la planche (nose blanc en haut = pied avant) |
+| Pousser | lever le doigt arrière et glisser un doigt vers le bas sur le côté de la planche |
 | Ollie | lever le doigt arrière puis, très vite, le doigt avant |
 | Nollie | lever le doigt avant puis le doigt arrière |
 | Kickflip / Heelflip | en levant le doigt avant, le faire glisser vers la gauche / droite |
 | Pop shove-it (360 si fort) | en levant le doigt arrière, le faire glisser sur le côté |
 | Varial, 360 flip, hardflip… | combiner les deux |
-| Late flip | refaire le geste en l'air (ex. en sortie de half-pipe) |
-| 180 / 360 | en l'air, faire pivoter les doigts |
-| Grind / slide | retomber sur un rail, un ledge ou le coping, doigts posés ; garder l'équilibre en inclinant |
-| Freiner | retirer les deux doigts |
+| Late flip | refaire le geste en l'air |
+| 180 / 360 | en l'air, reposer les doigts et les faire pivoter |
 
 Il faut **reposer les deux doigts avant d'atterrir** (un seul = réception « sketchy », aucun = chute),
 et le flip doit être terminé.
 
-Clavier (test sur ordinateur) : ← → tourner · ↑ pousser · Espace ollie · Q kickflip · E heelflip · W shove-it · R 360 flip · Z zoom.
+Clavier (test sur ordinateur) : ← → rotation en l'air · ↑ pousser · Espace ollie · Q kickflip · E heelflip · W shove-it · R 360 flip.
 
 ## Score
 
@@ -48,11 +43,10 @@ réception propre, et perdu en cas de chute. Le record est gardé dans le naviga
 ## Structure
 
 ```
-index.html            page + HUD + planche de contrôle
+index.html            page + HUD + zone tactile calée sur la planche
 css/style.css
-js/main.js            rendu, caméra, boucle
-js/world.js           skatepark : champ de hauteur (physique) + maillages + rails
-js/skater.js          physique (sol / air / grind / chute) et modèle du skateur
+js/main.js            rendu (caméra orthographique), sol qui défile, boucle
+js/board.js           la planche : vitesse, saut, tricks, réception, chute
 js/input.js           gestes tactiles (pieds, poussée, flicks) + clavier
 js/tricks.js          détermination des tricks
 js/score.js           combos et affichage
@@ -60,4 +54,3 @@ sw.js, manifest.webmanifest, icons/   PWA
 vendor/three.module.js, three.core.js three.js r187 (MIT) embarqué pour le hors ligne
 ```
 
-Pour ajouter des modules, voir `World.buildPark()` : `addQuarter`, `addBox`, `addLedge`, `addRail`.

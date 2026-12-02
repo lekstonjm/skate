@@ -1,75 +1,96 @@
 import * as THREE from 'three';
-import { World } from './world.js';
-import { Skater } from './skater.js';
+import { Board, BOARD_LENGTH } from './board.js';
 import { Input } from './input.js';
 import { Score } from './score.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x87b7d8);
-scene.fog = new THREE.Fog(0x87b7d8, 90, 220);
+scene.background = new THREE.Color(0x8d939a);
 
-const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 300);
+// caméra orthographique vue du dessus : l'avant de la planche (-z) en haut de l'écran
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 50);
+camera.position.set(0, 20, 0);
+camera.up.set(0, 0, -1);
+camera.lookAt(0, 0, 0);
 
-scene.add(new THREE.HemisphereLight(0xdfefff, 0x5a6b4a, 1.1));
-const sun = new THREE.DirectionalLight(0xffffff, 2.2);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-const sc = sun.shadow.camera;
-sc.left = sc.bottom = -22; sc.right = sc.top = 22; sc.near = 1; sc.far = 80;
-sun.shadow.bias = -0.0005;
-scene.add(sun, sun.target);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x606870, 1.4));
+const sun = new THREE.DirectionalLight(0xffffff, 1.8);
+sun.position.set(-3, 10, -2);
+scene.add(sun);
 
-const world = new World(scene);
-const score = new Score();
-const input = new Input(document.getElementById('pad'));
-const skater = new Skater(scene, world, score);
-
-// ------------------------------------------------------------------ caméra
-// hauteurs de caméra : proche / moyenne / vue d'ensemble du park
-const ZOOMS = [16, 26, 44];
-let zoom = 1;
-// orientation de la caméra fixe : le monde ne tourne pas, seule la planche tourne.
-// Le half-pipe de départ est aligné avec la hauteur de l'écran.
-const camYaw = world.spawn.yaw;
-const camPos = new THREE.Vector3();
-let camY = 0;
-function updateCamera(dt, snap = false) {
-  const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
-  camY += (skater.p.y - camY) * Math.min(1, (snap ? 1 : 3 * dt));
-  const portrait = window.innerHeight > window.innerWidth;
-  // en portrait la planche de contrôle occupe le bas de l'écran :
-  // on vise derrière le skateur pour le placer dans la moitié haute
-  const height = ZOOMS[zoom] * (portrait ? 1 : 0.8);
-  // la caméra vise un point derrière la planche et se place encore un peu plus en
-  // arrière : vue presque à la verticale, l'avant de la planche vers le haut de l'écran
-  const behind = height * (portrait ? 0.19 : 0.05);
-  const tilt = height * (portrait ? 0.12 : 0.3);
-  const tx = skater.p.x - fx * behind, tz = skater.p.z - fz * behind;
-  const target = new THREE.Vector3(tx, camY * 0.6, tz);
-  const want = new THREE.Vector3(tx - fx * tilt, camY * 0.6 + height, tz - fz * tilt);
-  if (snap) camPos.copy(want); else camPos.lerp(want, Math.min(1, 8 * dt));
-  camera.position.copy(camPos);
-  camera.lookAt(target);
-
-  sun.position.set(skater.p.x + 12, 30, skater.p.z + 8);
-  sun.target.position.set(skater.p.x, 0, skater.p.z);
+// ------------------------------------------------------------------ sol qui défile
+const TILE = 1.6; // taille d'une dalle (m)
+function groundTexture() {
+  const size = 512;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = size;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#9ea4aa';
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 5000; i++) {
+    const g = 120 + Math.random() * 80;
+    ctx.fillStyle = `rgba(${g},${g},${g + 4},0.4)`;
+    ctx.fillRect(Math.random() * size, Math.random() * size, 2, 2);
+  }
+  // taches et fissure pour bien sentir le défilement
+  for (let i = 0; i < 6; i++) {
+    ctx.fillStyle = 'rgba(70,74,80,0.12)';
+    ctx.beginPath();
+    ctx.ellipse(Math.random() * size, Math.random() * size, 20 + Math.random() * 40, 10 + Math.random() * 25, Math.random() * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(55,58,62,0.5)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  let x = Math.random() * size, y = 0;
+  ctx.moveTo(x, y);
+  for (let i = 0; i < 8; i++) { x += (Math.random() - 0.5) * 60; y += 15 + Math.random() * 20; ctx.lineTo(x, y); }
+  ctx.stroke();
+  // joints de dalle
+  ctx.strokeStyle = 'rgba(50,54,60,0.75)';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
 }
+const GROUND = 40;
+const groundTex = groundTexture();
+groundTex.repeat.set(GROUND / TILE, GROUND / TILE);
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(GROUND, GROUND),
+  new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.95 })
+);
+ground.rotation.x = -Math.PI / 2;
+scene.add(ground);
 
+const score = new Score();
+const padEl = document.getElementById('pad');
+const input = new Input(padEl);
+const board = new Board(scene, score);
+
+// ------------------------------------------------------------------ cadrage
+// La planche 3D est calée exactement sur la zone tactile #pad.
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
-  camera.aspect = w / h;
+  const r = padEl.getBoundingClientRect();
+  const metersPerPx = BOARD_LENGTH / (r.height * 0.9);
+  const halfW = (w / 2) * metersPerPx, halfH = (h / 2) * metersPerPx;
+  // décalage pour que le centre de la planche tombe au centre de #pad
+  const ox = (r.left + r.width / 2 - w / 2) * metersPerPx;
+  const oy = (r.top + r.height / 2 - h / 2) * metersPerPx;
+  camera.left = -halfW - ox; camera.right = halfW - ox;
+  camera.top = halfH + oy; camera.bottom = -halfH + oy;
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);
 resize();
-updateCamera(0, true);
 
 // ------------------------------------------------------------------ boucle
 let running = false;
@@ -78,8 +99,9 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   const events = input.update();
-  if (running) skater.update(dt, input, events);
-  updateCamera(dt);
+  if (running) board.update(dt, input, events);
+  // le sol défile vers le bas de l'écran
+  groundTex.offset.y = (board.dist / TILE) % 1;
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -97,25 +119,18 @@ document.getElementById('play').addEventListener('click', async () => {
       await screen.orientation?.lock?.('portrait');
     }
   } catch { /* pas grave */ }
+  resize();
 });
 document.getElementById('helpBtn').addEventListener('click', () => {
   overlay.classList.remove('hidden');
   running = false;
 });
-document.getElementById('resetBtn').addEventListener('click', () => {
-  skater.spawn();
-  updateCamera(0, true);
-});
-document.getElementById('zoomBtn').addEventListener('click', () => {
-  zoom = (zoom + 1) % ZOOMS.length;
-});
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'KeyZ') document.getElementById('zoomBtn').click();
   if (e.code === 'Enter' && !running) document.getElementById('play').click();
 });
 
 // debug / tests
-window.__skate = { skater, world, score, input, renderer };
+window.__skate = { board, score, input, renderer };
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('./sw.js').catch(() => {});

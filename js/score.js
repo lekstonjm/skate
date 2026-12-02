@@ -13,8 +13,6 @@ export class Score {
       combo: document.getElementById('combo'),
       popup: document.getElementById('popup'),
       speed: document.getElementById('speed'),
-      balance: document.getElementById('balance'),
-      balanceDot: document.querySelector('#balance .dot'),
     };
     this.popupTimer = 0;
     this.render();
@@ -90,12 +88,6 @@ export class Score {
   }
 
   setSpeed(v) { this.el.speed.textContent = `${Math.round(Math.abs(v) * 3.6)} km/h`; }
-
-  setBalance(b) {
-    if (b === null) { this.el.balance.classList.remove('show'); return; }
-    this.el.balance.classList.add('show');
-    this.el.balanceDot.style.left = `${50 + Math.max(-1, Math.min(1, b)) * 50}%`;
-  }
 
   render() {
     this.el.score.textContent = this.total.toLocaleString('fr-FR');
