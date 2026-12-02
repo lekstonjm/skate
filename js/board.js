@@ -1,20 +1,23 @@
-// La planche : fixe au centre de l'écran, le sol défile dessous.
-// Physique réduite à l'essentiel : vitesse d'avancée, hauteur, tricks.
+// La planche : la caméra la suit, le sol et les modules défilent dessous.
+// Physique : avancée + petits virages, pentes des modules, sauts, tricks.
 import * as THREE from 'three';
 import { resolveTrick, spinName } from './tricks.js';
 
 const G = 9.8;
-const POP = 4.2;          // impulsion verticale d'un ollie (m/s)
+const POP = 4.0;          // impulsion verticale d'un ollie (m/s)
 const CRUISE = 3.5;       // vitesse de croisière (m/s)
 const PUSH = 2.2;
 const MAX_SPEED = 10;
 const SPIN_RATE = 4.5;    // rad/s en l'air
+const MAX_TURN = 0.45;    // angle de virage max (rad)
+const STEP = 1 / 240;
 
 export const BOARD_LENGTH = 0.98; // longueur totale nose -> tail (m)
 
 export class Board {
-  constructor(scene, score) {
+  constructor(scene, score, course) {
     this.score = score;
+    this.course = course;
     this.build(scene);
     this.reset();
   }
@@ -89,11 +92,16 @@ export class Board {
   }
 
   reset() {
-    this.dist = 0;
+    this.x = 0;
+    this.d = 0;
     this.s = CRUISE;
     this.y = 0;
     this.vy = 0;
-    this.yaw = 0;          // orientation de la planche (0 = nose vers le haut de l'écran)
+    this.vyPrev = 0;
+    this.vx = 0;
+    this.yawBase = 0;      // 0 = nose vers l'avant, PI = fakie
+    this.turn = 0;         // petit angle de virage
+    this.yaw = 0;
     this.state = 'ground';
     this.trick = null;
     this.flipAngle = 0;
@@ -104,35 +112,116 @@ export class Board {
     this.tumble = 0;
   }
 
+  get groundY() { return this.course.height(this.x, this.d); }
+
   update(dt, input, events) {
     for (const e of events) this.handleEvent(e, input);
-
-    if (this.state === 'ground') {
-      // retour progressif vers la vitesse de croisière ; sans pied, on ralentit
-      const target = input.feetCount === 0 ? 0 : CRUISE;
-      this.s += (target - this.s) * Math.min(1, (this.s > target ? 0.25 : 0.8) * dt);
-    } else if (this.state === 'air') {
-      this.airTime += dt;
-      this.vy -= G * dt;
-      this.y += this.vy * dt;
-      const spin = -input.steer * SPIN_RATE * dt;
-      this.yaw += spin;
-      this.airSpin += spin;
-      if (this.y <= 0) { this.y = 0; this.land(input); }
-    } else if (this.state === 'bail') {
-      this.bailTimer -= dt;
-      this.s *= Math.exp(-2 * dt);
-      this.tumble += dt * 8;
-      this.y = Math.max(0, this.y + this.vy * dt);
-      this.vy -= G * dt;
-      if (this.bailTimer <= 0) { this.reset(); this.s = 0; }
+    let t = dt;
+    while (t > 1e-6) {
+      const h = Math.min(STEP, t);
+      t -= h;
+      if (this.state === 'ground') this.stepGround(h, input);
+      else if (this.state === 'air') this.stepAir(h, input);
+      else this.stepBail(h);
     }
-    this.dist += this.s * dt;
     if (this.trick) this.trick.t += dt;
-
     this.score.setSpeed(this.s);
     this.score.tick(dt, this.state === 'ground');
     this.updateModel();
+  }
+
+  stepGround(dt, input) {
+    const c = this.course;
+    // pente le long de l'avancée
+    const slope = (c.height(this.x, this.d + 0.02) - c.height(this.x, this.d - 0.02)) / 0.04;
+    this.s -= (G * slope / Math.sqrt(1 + slope * slope)) * dt;
+    // retour vers la vitesse de croisière ; sans pied, on ralentit
+    const target = input.feetCount === 0 ? 0 : CRUISE;
+    this.s += (target - this.s) * Math.min(1, (this.s > target ? 0.25 : 0.8) * dt);
+    this.s = Math.max(0, Math.min(MAX_SPEED, this.s));
+
+    // petits virages : l'inclinaison des doigts donne directement l'angle
+    const want = -input.steer * MAX_TURN;
+    this.turn += (want - this.turn) * Math.min(1, 5 * dt);
+    this.yaw = this.yawBase + this.turn;
+    this.vx = -this.s * Math.sin(this.turn);
+    const vd = this.s * Math.cos(this.turn) / Math.sqrt(1 + slope * slope);
+
+    const nx = this.x + this.vx * dt;
+    const nd = this.d + vd * dt;
+    const nh = c.height(nx, nd);
+    if (nh - this.y > 0.12) return this.bail('Collision');
+    const vy = (nh - this.y) / dt;
+    this.x = nx; this.d = nd;
+    if (this.vyPrev - vy > 0.5) {
+      // le sol se dérobe (fin de kicker, bord de box) : on décolle
+      this.vy = this.vyPrev;
+      this.enterAir(this.vy > 0.5);
+      return;
+    }
+    this.vyPrev = vy;
+    this.y = nh;
+    this.checkSolids();
+  }
+
+  stepAir(dt, input) {
+    const prevY = this.y;
+    this.airTime += dt;
+    this.vy -= G * dt;
+    this.y += this.vy * dt;
+    this.x += this.vx * dt;
+    this.d += this.s * Math.cos(this.turn) * dt;
+    const spin = -input.steer * SPIN_RATE * dt;
+    this.yaw += spin;
+    this.airSpin += spin;
+    if (this.state !== 'air') return;
+    this.checkSolids();
+    if (this.state !== 'air') return;
+    const h = this.groundY;
+    if (this.y <= h) {
+      if (h - prevY > 0.15) return this.bail('Collision');
+      this.y = h;
+      this.land(input);
+    }
+  }
+
+  stepBail(dt) {
+    this.bailTimer -= dt;
+    this.s *= Math.exp(-2.5 * dt);
+    this.d += this.s * dt;
+    this.tumble += dt * 8;
+    this.vy -= G * dt;
+    this.y = Math.max(this.groundY, this.y + this.vy * dt);
+    if (this.bailTimer <= 0) {
+      // on repart au même endroit, en dégageant ce qui gêne
+      this.course.clearNear(this.d, 3);
+      const { x, d } = this;
+      this.reset();
+      this.x = x; this.d = d; this.s = 0;
+    }
+  }
+
+  // cônes, barres : il faut passer au-dessus
+  checkSolids() {
+    for (const it of this.course.items) {
+      const so = it.solid;
+      if (!so || it.done) continue;
+      const dx = this.x - it.x, dd = this.d - it.d;
+      if (Math.abs(dx) < so.hw + 0.1 && Math.abs(dd) < so.hd + 0.3) {
+        if (this.y < so.H) { it.done = true; return this.bail('Obstacle !'); }
+        it.over = true;
+      } else if (dd > so.hd + 0.3) {
+        it.done = true;
+        if (it.over) this.score.addTrick(`Saut ${it.name}`, it.bonus);
+      }
+    }
+  }
+
+  enterAir(fromRamp = false) {
+    this.fromRamp = fromRamp;
+    this.state = 'air';
+    this.airTime = 0;
+    this.airSpin = 0;
   }
 
   handleEvent(e, input) {
@@ -144,10 +233,9 @@ export class Board {
     } else if (e.type === 'pop') {
       if (this.state === 'ground') {
         const tr = resolveTrick(e.first, e.flicks, false);
-        this.state = 'air';
-        this.vy = POP;
-        this.airTime = 0;
-        this.airSpin = 0;
+        this.vy = POP + Math.max(0, this.vyPrev);
+        this.y += 0.01;
+        this.enterAir(this.vyPrev > 0.5);
         this.trick = null;
         if (tr.name === 'Ollie' || tr.name === 'Nollie') this.score.addTrick(tr.name, tr.points);
         else this.startTrick(tr);
@@ -168,21 +256,24 @@ export class Board {
   land(input) {
     if (this.trick && this.trick.t < this.trick.dur * 0.85) return this.bail('Trick pas fini');
     if (input.feetCount === 0) return this.bail('Pieds hors planche');
-    // la planche doit être dans l'axe (avant ou fakie)
+    // la planche doit être dans l'axe (avant ou fakie), à un petit virage près
     const a = this.yaw + this.shoveAngle;
-    const off = Math.abs(Math.atan2(Math.sin(a * 2), Math.cos(a * 2))) / 2; // écart à 0 ou 180°
-    if (off > 0.6) return this.bail('Réception de travers');
+    const base = Math.round(a / Math.PI) * Math.PI;
+    if (Math.abs(a - base) > 0.6) return this.bail('Réception de travers');
 
     const deg = Math.abs(this.airSpin) * 180 / Math.PI;
     const sp = spinName(deg, Math.sign(this.airSpin));
     if (sp) this.score.addTrick(sp.name, sp.points);
+    if (this.fromRamp && this.airTime > 0.25) this.score.addTrick('Air', Math.round(this.airTime * 250));
 
-    // on remet la planche exactement dans l'axe
-    this.yaw = Math.round(a / Math.PI) * Math.PI;
+    this.yawBase = base;
+    this.turn = Math.max(-MAX_TURN, Math.min(MAX_TURN, a - base));
+    this.yaw = a;
     this.shoveAngle = 0;
     this.flipAngle = 0;
     this.trick = null;
     this.state = 'ground';
+    this.vyPrev = 0;
     this.score.land(input.feetCount >= 2);
   }
 
@@ -203,19 +294,26 @@ export class Board {
       this.flipAngle = (this.flipBase || 0) + tr.flips * Math.PI * 2 * e;
       this.shoveAngle = (this.shoveBase || 0) + tr.shove * Math.PI * e;
     }
-    // vue de dessus : l'avant de la planche vers le haut de l'écran (-z)
-    this.root.rotation.set(0, Math.PI + this.yaw, 0);
+    // inclinaison sur les pentes des modules
+    let pitch = 0;
+    if (this.state === 'ground') {
+      const c = this.course;
+      pitch = Math.atan((c.height(this.x, this.d + 0.3) - c.height(this.x, this.d - 0.3)) / 0.6);
+    }
+    this.root.rotation.set(0, 0, 0);
+    this.root.rotateX(pitch);
+    this.root.rotateY(Math.PI + this.yaw);
     this.board.rotation.set(0, this.shoveAngle, 0);
     this.board.rotateZ(this.flipAngle);
     if (this.state === 'bail') this.board.rotateX(this.tumble);
-    // la planche grossit quand elle monte (caméra orthographique)
-    this.root.position.set(0, 0.1 + this.y, 0);
-    this.root.scale.setScalar(1 + this.y * 0.4);
+    this.root.position.set(this.x, 0.1 + this.y, -this.d);
 
-    this.shadow.position.set(this.y * 0.35, 0.01, this.y * 0.25);
-    this.shadow.rotation.z = -(this.yaw + this.shoveAngle);
+    const gy = this.groundY;
+    const hgt = this.y - gy;
+    this.shadow.position.set(this.x + hgt * 0.35, gy + 0.012, -this.d + hgt * 0.25);
+    this.shadow.rotation.z = this.yaw + this.shoveAngle;
     const sw = Math.abs(Math.cos(this.flipAngle));
     this.shadow.scale.set(Math.max(0.15, sw), 1, 1);
-    this.shadow.material.opacity = Math.max(0.12, 0.38 - this.y * 0.18);
+    this.shadow.material.opacity = Math.max(0.12, 0.38 - hgt * 0.18);
   }
 }

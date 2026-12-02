@@ -1,5 +1,5 @@
 // Service worker : met tout le jeu en cache pour jouer hors ligne.
-const CACHE = 'skate-v4';
+const CACHE = 'skate-v5';
 const ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const ASSETS = [
   './manifest.webmanifest',
   './js/main.js',
   './js/board.js',
+  './js/course.js',
   './js/input.js',
   './js/score.js',
   './js/tricks.js',

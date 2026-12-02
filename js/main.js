@@ -1,25 +1,29 @@
 import * as THREE from 'three';
 import { Board, BOARD_LENGTH } from './board.js';
+import { Course } from './course.js';
 import { Input } from './input.js';
 import { Score } from './score.js';
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x8d939a);
+scene.background = new THREE.Color(0xa9c4d8);
+scene.fog = new THREE.Fog(0xa9c4d8, 10, 28);
 
-// caméra orthographique vue du dessus : l'avant de la planche (-z) en haut de l'écran
-const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 50);
-camera.position.set(0, 20, 0);
-camera.up.set(0, 0, -1);
-camera.lookAt(0, 0, 0);
+// caméra derrière et au-dessus de la planche, inclinée vers l'avant :
+// la planche est grande en bas de l'écran et on voit arriver les modules
+const camera = new THREE.PerspectiveCamera(55, 1, 0.05, 60);
+const CAM_H = 1.4, CAM_BACK = 1.4, CAM_AHEAD = 1.0;
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x606870, 1.4));
 const sun = new THREE.DirectionalLight(0xffffff, 1.8);
-sun.position.set(-3, 10, -2);
-scene.add(sun);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 30 });
+scene.add(sun, sun.target);
 
 // ------------------------------------------------------------------ sol qui défile
 const TILE = 1.6; // taille d'une dalle (m)
@@ -59,7 +63,7 @@ function groundTexture() {
   tex.anisotropy = 4;
   return tex;
 }
-const GROUND = 40;
+const GROUND = 64;
 const groundTex = groundTexture();
 groundTex.repeat.set(GROUND / TILE, GROUND / TILE);
 const ground = new THREE.Mesh(
@@ -67,27 +71,54 @@ const ground = new THREE.Mesh(
   new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.95 })
 );
 ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
 scene.add(ground);
 
 const score = new Score();
 const padEl = document.getElementById('pad');
 const input = new Input(padEl);
-const board = new Board(scene, score);
+const course = new Course(scene);
+const board = new Board(scene, score, course);
 
-// ------------------------------------------------------------------ cadrage
-// La planche 3D est calée exactement sur la zone tactile #pad.
+// ------------------------------------------------------------------ caméra
+let camY = 0;
+function placeCamera(dt) {
+  camY += (board.groundY - camY) * Math.min(1, dt * 4);
+  camera.position.set(board.x, camY + CAM_H, -board.d + CAM_BACK);
+  camera.lookAt(board.x, camY, -board.d - CAM_AHEAD);
+  sun.position.set(board.x - 3, 10, -board.d - 2);
+  sun.target.position.set(board.x, 0, -board.d - 3);
+  // le sol suit la planche (texture alignée sur le monde)
+  ground.position.set(Math.round(board.x / TILE) * TILE, 0, Math.round(-board.d / TILE) * TILE);
+}
+
+// La zone tactile #pad est calée sur la projection de la planche à l'écran.
+function fitPad() {
+  const w = window.innerWidth, h = window.innerHeight;
+  camera.updateMatrixWorld();
+  const v = new THREE.Vector3();
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const sx of [-0.13, 0.13]) for (const sz of [-BOARD_LENGTH / 2, BOARD_LENGTH / 2]) {
+    v.set(board.x + sx, camY + 0.12, -board.d + sz).project(camera);
+    const px = (v.x + 1) / 2 * w, py = (1 - v.y) / 2 * h;
+    x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+  }
+  // un peu plus large que la planche pour être tolérant
+  const cx = (x0 + x1) / 2, pw = Math.max(x1 - x0 + 40, w * 0.36);
+  Object.assign(padEl.style, {
+    left: `${cx - pw / 2}px`, top: `${y0 - 10}px`, width: `${pw}px`, height: `${y1 - y0 + 20}px`, transform: 'none',
+  });
+}
+
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
-  const r = padEl.getBoundingClientRect();
-  const metersPerPx = BOARD_LENGTH / (r.height * 0.9);
-  const halfW = (w / 2) * metersPerPx, halfH = (h / 2) * metersPerPx;
-  // décalage pour que le centre de la planche tombe au centre de #pad
-  const ox = (r.left + r.width / 2 - w / 2) * metersPerPx;
-  const oy = (r.top + r.height / 2 - h / 2) * metersPerPx;
-  camera.left = -halfW - ox; camera.right = halfW - ox;
-  camera.top = halfH + oy; camera.bottom = -halfH + oy;
+  camera.aspect = w / h;
+  // en paysage, on élargit moins le champ vertical
+  camera.fov = w > h ? 45 : 55;
   camera.updateProjectionMatrix();
+  placeCamera(1);
+  fitPad();
 }
 window.addEventListener('resize', resize);
 resize();
@@ -99,9 +130,11 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   const events = input.update();
-  if (running) board.update(dt, input, events);
-  // le sol défile vers le bas de l'écran
-  groundTex.offset.y = (board.dist / TILE) % 1;
+  if (running) {
+    board.update(dt, input, events);
+    course.update(board.x, board.d);
+  }
+  placeCamera(dt);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -130,7 +163,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 // debug / tests
-window.__skate = { board, score, input, renderer };
+window.__skate = { board, course, score, input, renderer };
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('./sw.js').catch(() => {});

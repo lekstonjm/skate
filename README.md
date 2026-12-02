@@ -1,8 +1,9 @@
 # Finger Skate
 
-Mini jeu de tricks de skate **PWA** en **three.js**, vu du dessus. Une grande planche
-reste au centre de l'écran, le sol défile dessous ; on pose deux doigts directement
-sur la planche (pied avant / pied arrière) et on enchaîne les tricks.
+Mini jeu de tricks de skate **PWA** en **three.js**. La caméra suit une grande planche
+vue de derrière et au-dessus ; le sol et les modules défilent. On pose deux doigts
+directement sur la planche (pied avant / pied arrière), on fait de petits virages,
+on prend des kickers et des funbox, on saute des cônes et des barres et on enchaîne les tricks.
 
 ## Jouer en local
 
@@ -21,6 +22,9 @@ python3 -m http.server 8000
 | Action | Geste |
 | --- | --- |
 | Pieds | 2 doigts sur la planche (nose blanc en haut = pied avant) |
+| Virer | incliner ou faire pivoter les doigts (petits virages) |
+| Kicker / funbox | rouler dessus ; ollie en haut du kicker pour décoller plus haut |
+| Cônes / barres | les sauter (bonus « Saut … »), les toucher = chute |
 | Pousser | lever le doigt arrière et glisser un doigt vers le bas sur le côté de la planche |
 | Ollie | lever le doigt arrière puis, très vite, le doigt avant |
 | Nollie | lever le doigt avant puis le doigt arrière |
@@ -33,7 +37,7 @@ python3 -m http.server 8000
 Il faut **reposer les deux doigts avant d'atterrir** (un seul = réception « sketchy », aucun = chute),
 et le flip doit être terminé.
 
-Clavier (test sur ordinateur) : ← → rotation en l'air · ↑ pousser · Espace ollie · Q kickflip · E heelflip · W shove-it · R 360 flip.
+Clavier (test sur ordinateur) : ← → virer / rotation en l'air · ↑ pousser · Espace ollie · Q kickflip · E heelflip · W shove-it · R 360 flip.
 
 ## Score
 
@@ -45,8 +49,9 @@ réception propre, et perdu en cas de chute. Le record est gardé dans le naviga
 ```
 index.html            page + HUD + zone tactile calée sur la planche
 css/style.css
-js/main.js            rendu (caméra orthographique), sol qui défile, boucle
-js/board.js           la planche : vitesse, saut, tricks, réception, chute
+js/main.js            rendu, caméra qui suit la planche, zone tactile calée dessus, boucle
+js/board.js           la planche : vitesse, virages, pentes, saut, tricks, réception, chute
+js/course.js          parcours infini : kickers, funbox, cônes, barres
 js/input.js           gestes tactiles (pieds, poussée, flicks) + clavier
 js/tricks.js          détermination des tricks
 js/score.js           combos et affichage
