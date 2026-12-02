@@ -19,6 +19,8 @@ python3 -m http.server 8000
 
 | Action | Geste |
 | --- | --- |
+| Départ | en haut du half-pipe : une poussée suffit pour plonger dedans (⟲ pour y revenir) |
+| Caméra | bouton 🔍 : vue proche / moyenne / d'ensemble du park |
 | Rouler | 2 doigts sur la planche en bas de l'écran (haut = pied avant, bas = pied arrière) |
 | Tourner | faire pivoter l'axe des deux doigts, ou les décaler à gauche / droite |
 | Pousser | lever le doigt arrière et glisser un doigt vers le bas **hors** de la planche |
@@ -36,7 +38,7 @@ python3 -m http.server 8000
 Il faut **reposer les deux doigts avant d'atterrir** (un seul = réception « sketchy », aucun = chute),
 et le flip doit être terminé.
 
-Clavier (test sur ordinateur) : ← → tourner · ↑ pousser · Espace ollie · Q kickflip · E heelflip · W shove-it · R 360 flip.
+Clavier (test sur ordinateur) : ← → tourner · ↑ pousser · Espace ollie · Q kickflip · E heelflip · W shove-it · R 360 flip · Z zoom.
 
 ## Score
 

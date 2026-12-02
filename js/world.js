@@ -209,7 +209,13 @@ export class World {
 
     // Half-pipe au nord : deux quarters face à face, fond plat de 6 m
     const hpZ = -38, hpW = 14, R = 3.6, flat = 6;
-    this.addQuarter({ x: flat / 2, z: hpZ, phi: 0, width: hpW, radius: R }, rampMat);
+    const startQ = this.addQuarter({ x: flat / 2, z: hpZ, phi: 0, width: hpW, radius: R }, rampMat);
+    // point de départ : sur la plateforme, juste derrière le coping, face à la rampe
+    this.spawn = {
+      x: startQ.o.x + startQ.n.x * (startQ.R + 0.6),
+      z: startQ.o.z + startQ.n.z * (startQ.R + 0.6),
+      yaw: Math.atan2(-startQ.n.x, -startQ.n.z),
+    };
     this.addQuarter({ x: -flat / 2, z: hpZ, phi: Math.PI, width: hpW, radius: R }, rampMat);
 
     // Mini-rampe à l'est (orientée nord-sud)
@@ -285,6 +291,7 @@ export class World {
     const a = new THREE.Vector3(q.o.x + q.n.x * q.R - q.t.x * q.W / 2, q.R, q.o.z + q.n.z * q.R - q.t.z * q.W / 2);
     const b = new THREE.Vector3(q.o.x + q.n.x * q.R + q.t.x * q.W / 2, q.R, q.o.z + q.n.z * q.R + q.t.z * q.W / 2);
     this.addRail(a, b, 'coping');
+    return q;
   }
 
   addBox(opts, mat) {

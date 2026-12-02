@@ -12,7 +12,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87b7d8);
-scene.fog = new THREE.Fog(0x87b7d8, 60, 140);
+scene.fog = new THREE.Fog(0x87b7d8, 90, 220);
 
 const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 300);
 
@@ -31,6 +31,9 @@ const input = new Input(document.getElementById('pad'));
 const skater = new Skater(scene, world, score);
 
 // ------------------------------------------------------------------ caméra
+// hauteurs de caméra : proche / moyenne / vue d'ensemble du park
+const ZOOMS = [16, 26, 44];
+let zoom = 1;
 let camYaw = skater.yaw;
 const camPos = new THREE.Vector3();
 let camY = 0;
@@ -46,11 +49,14 @@ function updateCamera(dt, snap = false) {
   const portrait = window.innerHeight > window.innerWidth;
   // en portrait la planche de contrôle occupe le bas de l'écran :
   // on vise derrière le skateur pour le placer dans la moitié haute
-  const height = portrait ? 12.5 : 10;
-  const back = portrait ? 2.6 : 5;
-  const ahead = portrait ? -2.4 : -1;
-  const target = new THREE.Vector3(skater.p.x + fx * ahead, camY * 0.6, skater.p.z + fz * ahead);
-  const want = new THREE.Vector3(skater.p.x - fx * back, camY * 0.6 + height, skater.p.z - fz * back);
+  const height = ZOOMS[zoom] * (portrait ? 1 : 0.8);
+  // la caméra vise un point derrière la planche et se place encore un peu plus en
+  // arrière : vue presque à la verticale, l'avant de la planche vers le haut de l'écran
+  const behind = height * (portrait ? 0.19 : 0.05);
+  const tilt = height * (portrait ? 0.12 : 0.3);
+  const tx = skater.p.x - fx * behind, tz = skater.p.z - fz * behind;
+  const target = new THREE.Vector3(tx, camY * 0.6, tz);
+  const want = new THREE.Vector3(tx - fx * tilt, camY * 0.6 + height, tz - fz * tilt);
   if (snap) camPos.copy(want); else camPos.lerp(want, Math.min(1, 8 * dt));
   camera.position.copy(camPos);
   camera.lookAt(target);
@@ -101,10 +107,14 @@ document.getElementById('helpBtn').addEventListener('click', () => {
   running = false;
 });
 document.getElementById('resetBtn').addEventListener('click', () => {
-  skater.reset(0, 22, Math.PI);
+  skater.spawn();
   updateCamera(0, true);
 });
+document.getElementById('zoomBtn').addEventListener('click', () => {
+  zoom = (zoom + 1) % ZOOMS.length;
+});
 window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyZ') document.getElementById('zoomBtn').click();
   if (e.code === 'Enter' && !running) document.getElementById('play').click();
 });
 

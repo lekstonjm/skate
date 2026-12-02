@@ -11,6 +11,8 @@ const PUMP = 1.1;         // gain par pompage dans une courbe
 const MAX_SPEED = 17;
 const SPIN_RATE = 6.5;    // rad/s en l'air
 const STEP = 1 / 240;     // pas de physique
+const BOARD_SCALE = 1.8;
+const BOARD_Y = 0.07 * BOARD_SCALE;
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -22,7 +24,7 @@ export class Skater {
     this.v = new THREE.Vector3();
     this.up = new THREE.Vector3(0, 1, 0);
     this.buildModel(scene);
-    this.reset(0, 22, Math.PI);
+    this.spawn();
   }
 
   // ------------------------------------------------------------------ modèle
@@ -32,20 +34,24 @@ export class Skater {
 
     // planche (pivot pour les flips)
     this.board = new THREE.Group();
-    this.board.position.y = 0.1;
+    this.board.position.y = BOARD_Y;
+    // planche agrandie pour rester lisible avec la caméra haute
+    this.board.scale.setScalar(BOARD_SCALE);
     const deck = new THREE.Mesh(
       new THREE.BoxGeometry(0.22, 0.03, 0.82),
       new THREE.MeshStandardMaterial({ color: 0xf2a33a, roughness: 0.6 })
     );
     const grip = new THREE.Mesh(
-      new THREE.BoxGeometry(0.21, 0.005, 0.8),
-      new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 1 })
+      new THREE.BoxGeometry(0.16, 0.005, 0.74),
+      new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: 1 })
     );
     grip.position.y = 0.018;
     // nose / tail relevés
-    const kickMat = new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 1 });
+    const kickMat = new THREE.MeshStandardMaterial({ color: 0xf2a33a, roughness: 0.6 });
+    // nose en blanc pour voir de quel côté on roule
+    const noseMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
     for (const s of [-1, 1]) {
-      const kick = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.03, 0.16), kickMat);
+      const kick = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.03, 0.16), s > 0 ? noseMat : kickMat);
       kick.position.set(0, 0.035, s * 0.47);
       kick.rotation.x = s * -0.35;
       this.board.add(kick);
@@ -107,6 +113,7 @@ export class Skater {
     nose.position.set(0, 1.6, 0.16);
     this.rider.add(head, lid, nose);
     this.rider.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    this.rider.visible = false; // vue épurée : seulement la planche
     this.root.add(this.rider);
 
     // ombre "blob" pour lire la hauteur vue du dessus
@@ -147,6 +154,12 @@ export class Skater {
     this.bailTimer = 0;
     this.groundTime = 1;
     this.up.set(0, 1, 0);
+  }
+
+  // départ en haut de la rampe principale, face à la courbe
+  spawn() {
+    const sp = this.world.spawn;
+    this.reset(sp.x, sp.z, sp.yaw);
   }
 
   fwd() { return { x: Math.sin(this.yaw), z: Math.cos(this.yaw) }; }
@@ -604,7 +617,7 @@ export class Skater {
     // en l'air, la planche monte vers les pieds
     const inAir = this.state === 'air';
     const lift = inAir ? Math.min(0.25, this.airTime * 1.5) * (this.trick ? 1 : 0.6) : 0;
-    this.board.position.y = 0.1 + lift;
+    this.board.position.y = BOARD_Y + lift;
 
     // posture
     const c = this.crouch * 0.25 + (inAir ? 0.15 : 0) + (this.state === 'grind' ? 0.12 : 0);
