@@ -167,7 +167,7 @@ export class Course {
     return {
       kind: 'cone', name: n > 1 ? `${n} cônes` : 'Cône', bonus: 80 * n,
       x, d, len: 0.15, mesh: g,
-      solid: { hw, hd: 0.13, H: 0.3 },
+      solid: { hw: hw - 0.05, hd: 0.1, H: 0.26 },
     };
   }
 
@@ -197,7 +197,7 @@ export class Course {
     return {
       kind: 'bar', name: 'Barre', bonus: 150,
       x, d, len: 0.05, mesh: g,
-      solid: { hw: w / 2, hd: 0.05, H: H + 0.03 },
+      solid: { hw: w / 2, hd: 0.04, H },
     };
   }
 }

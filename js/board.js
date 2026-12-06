@@ -9,7 +9,8 @@ const CRUISE = 3.5;       // vitesse de croisière (m/s)
 const PUSH = 2.2;
 const MAX_SPEED = 10;
 const SPIN_RATE = 4.5;    // rad/s en l'air
-const MAX_TURN = 0.45;    // angle de virage max (rad)
+const MAX_TURN = 0.6;     // angle de virage max (rad)
+const LAND_GRACE = 0.35;  // s pour reposer les doigts après la réception
 const STEP = 1 / 240;
 
 export const BOARD_LENGTH = 0.98; // longueur totale nose -> tail (m)
@@ -95,6 +96,7 @@ export class Board {
     this.x = 0;
     this.d = 0;
     this.s = CRUISE;
+    this.landGrace = 0;
     this.y = 0;
     this.vy = 0;
     this.vyPrev = 0;
@@ -132,25 +134,40 @@ export class Board {
 
   stepGround(dt, input) {
     const c = this.course;
+    if (this.landGrace > 0) {
+      if (input.feetCount >= 2) this.finishLanding(input);
+      else {
+        this.landGrace -= dt;
+        if (this.landGrace <= 0) {
+          if (input.feetCount === 0) return this.bail('Pieds hors planche');
+          this.finishLanding(input); // un seul pied : réception "sketchy"
+        }
+      }
+    }
     // pente le long de l'avancée
     const slope = (c.height(this.x, this.d + 0.02) - c.height(this.x, this.d - 0.02)) / 0.04;
     this.s -= (G * slope / Math.sqrt(1 + slope * slope)) * dt;
     // retour vers la vitesse de croisière ; sans pied, on ralentit
-    const target = input.feetCount === 0 ? 0 : CRUISE;
+    const target = input.feetCount === 0 && !(this.landGrace > 0) ? 0 : CRUISE;
     this.s += (target - this.s) * Math.min(1, (this.s > target ? 0.25 : 0.8) * dt);
     this.s = Math.max(0, Math.min(MAX_SPEED, this.s));
 
     // petits virages : l'inclinaison des doigts donne directement l'angle
     const want = -input.steer * MAX_TURN;
-    this.turn += (want - this.turn) * Math.min(1, 5 * dt);
+    this.turn += (want - this.turn) * Math.min(1, 12 * dt);
     this.yaw = this.yawBase + this.turn;
-    this.vx = -this.s * Math.sin(this.turn);
+    // un peu plus de déplacement latéral que la géométrie pure : virages plus nerveux
+    this.vx = -Math.max(this.s, 1.5) * Math.sin(this.turn) * 1.3;
     const vd = this.s * Math.cos(this.turn) / Math.sqrt(1 + slope * slope);
 
-    const nx = this.x + this.vx * dt;
+    let nx = this.x + this.vx * dt;
     const nd = this.d + vd * dt;
-    const nh = c.height(nx, nd);
-    if (nh - this.y > 0.12) return this.bail('Collision');
+    let nh = c.height(nx, nd);
+    if (nh - this.y > 0.12) {
+      // choc contre le flanc d'un module : on glisse le long au lieu de tomber
+      if (c.height(this.x, nd) - this.y <= 0.12) { nx = this.x; nh = c.height(nx, nd); this.turn *= 0.5; }
+      else return this.bail('Collision');
+    }
     const vy = (nh - this.y) / dt;
     this.x = nx; this.d = nd;
     if (this.vyPrev - vy > 0.5) {
@@ -171,15 +188,24 @@ export class Board {
     this.y += this.vy * dt;
     this.x += this.vx * dt;
     this.d += this.s * Math.cos(this.turn) * dt;
-    const spin = -input.steer * SPIN_RATE * dt;
+    // rotation volontaire seulement si on tourne franchement les doigts
+    const st = Math.abs(input.steer) > 0.3 ? input.steer : 0;
+    const spin = -st * SPIN_RATE * dt;
     this.yaw += spin;
     this.airSpin += spin;
-    if (this.state !== 'air') return;
+    // aide : près du sol, la planche se remet dans l'axe toute seule
+    if (!st && this.vy < 0 && this.y - this.groundY < 0.4) {
+      const a = this.yaw + this.shoveAngle;
+      const base = Math.round(a / Math.PI) * Math.PI;
+      const err = a - base;
+      if (Math.abs(err) < 1.2) this.yaw -= err * Math.min(1, 8 * dt);
+    }
     this.checkSolids();
     if (this.state !== 'air') return;
     const h = this.groundY;
     if (this.y <= h) {
-      if (h - prevY > 0.15) return this.bail('Collision');
+      // on retombe sur le bord d'un module un peu plus haut : on monte dessus
+      if (h - prevY > 0.45) return this.bail('Collision');
       this.y = h;
       this.land(input);
     }
@@ -207,10 +233,10 @@ export class Board {
       const so = it.solid;
       if (!so || it.done) continue;
       const dx = this.x - it.x, dd = this.d - it.d;
-      if (Math.abs(dx) < so.hw + 0.1 && Math.abs(dd) < so.hd + 0.3) {
+      if (Math.abs(dx) < so.hw + 0.04 && Math.abs(dd) < so.hd + 0.22) {
         if (this.y < so.H) { it.done = true; return this.bail('Obstacle !'); }
         it.over = true;
-      } else if (dd > so.hd + 0.3) {
+      } else if (dd > so.hd + 0.22) {
         it.done = true;
         if (it.over) this.score.addTrick(`Saut ${it.name}`, it.bonus);
       }
@@ -232,6 +258,7 @@ export class Board {
       }
     } else if (e.type === 'pop') {
       if (this.state === 'ground') {
+        this.landGrace = 0;
         const tr = resolveTrick(e.first, e.flicks, false);
         this.vy = POP + Math.max(0, this.vyPrev);
         this.y += 0.01;
@@ -254,12 +281,13 @@ export class Board {
   }
 
   land(input) {
-    if (this.trick && this.trick.t < this.trick.dur * 0.85) return this.bail('Trick pas fini');
-    if (input.feetCount === 0) return this.bail('Pieds hors planche');
+    if (this.trick && this.trick.t < this.trick.dur * 0.55) return this.bail('Trick pas fini');
+    // trick presque fini : on le termine à la réception
+    if (this.trick) this.shoveAngle = (this.shoveBase || 0) + this.trick.shove * Math.PI;
     // la planche doit être dans l'axe (avant ou fakie), à un petit virage près
     const a = this.yaw + this.shoveAngle;
     const base = Math.round(a / Math.PI) * Math.PI;
-    if (Math.abs(a - base) > 0.6) return this.bail('Réception de travers');
+    if (Math.abs(a - base) > 0.95) return this.bail('Réception de travers');
 
     const deg = Math.abs(this.airSpin) * 180 / Math.PI;
     const sp = spinName(deg, Math.sign(this.airSpin));
@@ -274,7 +302,15 @@ export class Board {
     this.trick = null;
     this.state = 'ground';
     this.vyPrev = 0;
-    this.score.land(input.feetCount >= 2);
+    // les doigts peuvent être reposés juste après la réception
+    this.landGrace = LAND_GRACE;
+    this.landFeet = input.feetCount;
+    if (input.feetCount >= 2 || input.keyboardMode) this.finishLanding(input);
+  }
+
+  finishLanding(input) {
+    this.landGrace = 0;
+    this.score.land(input.feetCount >= 2 || input.keyboardMode);
   }
 
   bail(reason) {

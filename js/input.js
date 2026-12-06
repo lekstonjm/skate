@@ -2,8 +2,8 @@
 // un doigt hors de la planche qui glisse vers le bas = pousser / pomper.
 // Clavier en secours pour tester sur ordinateur.
 
-const POP_WINDOW = 450;     // ms max entre le lever du 1er et du 2e pied pour un ollie
-const FLICK_MIN = 450;      // px/s pour qu'un mouvement de doigt compte comme "flick"
+const POP_WINDOW = 800;     // ms max entre le lever du 1er et du 2e pied pour un ollie
+const FLICK_MIN = 330;      // px/s pour qu'un mouvement de doigt compte comme "flick"
 const PUSH_DIST = 30;       // px vers le bas pour une poussée
 
 export class Input {
@@ -98,7 +98,7 @@ export class Input {
   flickOf(f, now) {
     const h = f.hist;
     let i = 0;
-    while (i < h.length - 1 && now - h[i].t > 90) i++;
+    while (i < h.length - 1 && now - h[i].t > 120) i++;
     const a = h[i];
     const dt = Math.max(16, now - a.t) / 1000;
     const vx = (f.x - a.x) / dt, vy = (f.y - a.y) / dt;
@@ -168,20 +168,21 @@ export class Input {
         // rotation de l'axe des deux doigts + inclinaison latérale
         const twist = Math.atan2(f.x - b.x, b.y - f.y);
         const lean = ((f.x + b.x) / 2 - cx) / (r.width / 2);
-        steer = twist / 0.9 + lean * 0.6;
+        steer = twist / 0.5 + lean * 1.1;
       } else if (this.pendingLift && performance.now() - this.pendingLift.time < POP_WINDOW) {
         steer = 0; // pendant un ollie, le flick du doigt ne doit pas faire tourner
       } else if (f || b) {
         const p = f || b;
-        steer = ((p.x - cx) / (r.width / 2)) * 0.6;
+        steer = ((p.x - cx) / (r.width / 2)) * 1.1;
       }
       // zone morte puis courbe progressive : petits mouvements = petits virages
-      const a = Math.max(0, Math.min(1, (Math.abs(steer) - 0.12) / 0.88));
-      steer = Math.sign(steer) * a * a;
+      // petite zone morte puis réponse presque linéaire (virages vifs)
+      const a = Math.max(0, Math.min(1, (Math.abs(steer) - 0.06) / 0.94));
+      steer = Math.sign(steer) * Math.pow(a, 1.2);
     }
     steer = Math.max(-1, Math.min(1, steer));
     // lissage pour éviter les à-coups
-    this.steer += (steer - this.steer) * 0.25;
+    this.steer += (steer - this.steer) * 0.5;
     if (Math.abs(this.steer) < 0.01) this.steer = 0;
     const ev = this.events;
     this.events = [];
