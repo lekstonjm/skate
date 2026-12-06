@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import { resolveTrick, spinName } from './tricks.js';
 
 const G = 9.8;
-const POP = 4.0;          // impulsion verticale d'un ollie (m/s)
+const POP = 4.6;          // impulsion verticale d'un ollie (m/s)
+const G_AIR = 13;         // gravité en l'air un peu forte : sauts plus vifs, même hauteur
+const BUFFER = 0.4;       // s pendant lesquelles un ollie fait juste avant la réception est gardé
 const CRUISE = 3.5;       // vitesse de croisière (m/s)
 const PUSH = 2.2;
 const MAX_SPEED = 10;
@@ -97,6 +99,7 @@ export class Board {
     this.d = 0;
     this.s = CRUISE;
     this.landGrace = 0;
+    this.popBuffer = null;
     this.y = 0;
     this.vy = 0;
     this.vyPrev = 0;
@@ -127,6 +130,7 @@ export class Board {
       else this.stepBail(h);
     }
     if (this.trick) this.trick.t += dt;
+    if (this.popBuffer && (this.popBuffer.t -= dt) <= 0) this.popBuffer = null;
     this.score.setSpeed(this.s);
     this.score.tick(dt, this.state === 'ground');
     this.updateModel();
@@ -184,7 +188,7 @@ export class Board {
   stepAir(dt, input) {
     const prevY = this.y;
     this.airTime += dt;
-    this.vy -= G * dt;
+    this.vy -= G_AIR * dt;
     this.y += this.vy * dt;
     this.x += this.vx * dt;
     this.d += this.s * Math.cos(this.turn) * dt;
@@ -266,9 +270,15 @@ export class Board {
         this.trick = null;
         if (tr.name === 'Ollie' || tr.name === 'Nollie') this.score.addTrick(tr.name, tr.points);
         else this.startTrick(tr);
-      } else if (this.state === 'air' && (!this.trick || this.trick.t >= this.trick.dur)) {
-        const tr = resolveTrick(e.first, e.flicks, true);
-        if (tr) this.startTrick(tr);
+      } else if (this.state === 'air') {
+        // temps restant avant de toucher le sol
+        const h = this.y - this.groundY;
+        const ttg = (this.vy + Math.sqrt(Math.max(0, this.vy * this.vy + 2 * G_AIR * h))) / G_AIR;
+        const busy = this.trick && this.trick.t < this.trick.dur;
+        const tr = busy ? null : resolveTrick(e.first, e.flicks, true);
+        if (tr && ttg > 0.35) this.startTrick(tr);
+        // trop près du sol (ou simple ollie) : on garde le geste pour sauter dès la réception
+        else this.popBuffer = { e, t: BUFFER };
       }
     }
   }
@@ -305,6 +315,13 @@ export class Board {
     // les doigts peuvent être reposés juste après la réception
     this.landGrace = LAND_GRACE;
     this.landFeet = input.feetCount;
+    if (this.popBuffer) {
+      // ollie demandé juste avant la réception : on enchaîne aussitôt
+      const e = this.popBuffer.e;
+      this.popBuffer = null;
+      this.handleEvent(e, input);
+      return;
+    }
     if (input.feetCount >= 2 || input.keyboardMode) this.finishLanding(input);
   }
 

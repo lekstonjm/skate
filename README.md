@@ -27,6 +27,7 @@ python3 -m http.server 8000
 | Cônes / barres | les sauter (bonus « Saut … »), les toucher = chute |
 | Pousser | lever le doigt arrière et glisser un doigt vers le bas sur le côté de la planche |
 | Ollie | lever le doigt arrière puis, très vite, le doigt avant |
+| Enchaîner | refaire le geste d'ollie juste avant la réception : la planche repart dès qu'elle touche le sol |
 | Nollie | lever le doigt avant puis le doigt arrière |
 | Kickflip / Heelflip | en levant le doigt avant, le faire glisser vers la gauche / droite |
 | Pop shove-it (360 si fort) | en levant le doigt arrière, le faire glisser sur le côté |
